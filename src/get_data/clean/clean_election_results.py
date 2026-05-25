@@ -14,6 +14,7 @@ one row = one polling station, candidate vote counts are columns.
 
 from pathlib import Path
 import re
+import unicodedata
 
 import numpy as np
 import pandas as pd
@@ -79,17 +80,13 @@ COLUMN_ALIASES = {
 }
 
 SCRUTIN_CORRECTIONS = {
-    "rÃ£Â©guinales": "RÃ©gionales",
-    "rÃ©guinales": "RÃ©gionales",
-    "regionales": "RÃ©gionales",
-    "rÃ©gionales": "RÃ©gionales",
-    "legislatives": "LÃ©gislative",
-    "lÃ©gislatives": "LÃ©gislative",
-    "presidentielles": "PrÃ©sidentielle",
-    "prÃ©sidentielles": "PrÃ©sidentielle",
-    "prÃ©sidentielle": "PrÃ©sidentielle",
-    "europeennes": "EuropÃ©ennes",
-    "europÃ©ennes": "EuropÃ©ennes",
+    "regionales": "Régionales",
+    "reguinales": "Régionales",
+    "legislative": "Législative",
+    "legislatives": "Législative",
+    "presidentielle": "Présidentielle",
+    "presidentielles": "Présidentielle",
+    "europeennes": "Européennes",
 }
 
 NON_CANDIDATE_COLUMNS = {
@@ -160,12 +157,16 @@ def normalize_scrutin_values(df: pd.DataFrame) -> pd.DataFrame:
 
     df = df.copy()
 
+    def _lookup_key(value: str) -> str:
+        normalized = unicodedata.normalize("NFKD", value)
+        return "".join(ch for ch in normalized if not unicodedata.combining(ch)).lower()
+
     def _fix(value):
         if pd.isna(value):
             return pd.NA
 
         text = str(value).strip()
-        return SCRUTIN_CORRECTIONS.get(text.lower(), text)
+        return SCRUTIN_CORRECTIONS.get(_lookup_key(text), text)
 
     df["scrutin"] = df["scrutin"].apply(_fix)
     return df
@@ -196,11 +197,30 @@ def extract_year(value) -> int | None:
     return int(match.group(1))
 
 
+def normalize_tour_value(value) -> str | None:
+    if pd.isna(value):
+        return None
+
+    numeric = pd.to_numeric(value, errors="coerce")
+    if pd.notna(numeric) and float(numeric).is_integer():
+        return str(int(numeric))
+
+    text = str(value).strip()
+    match = re.search(r"\d+", text)
+    if match:
+        return str(int(match.group(0)))
+
+    return text or None
+
+
 def normalize_output_types(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
 
     if "annee" in df.columns:
         df["annee"] = df["annee"].apply(extract_year).astype("Int64")
+
+    if "tour" in df.columns:
+        df["tour"] = df["tour"].apply(normalize_tour_value).astype("string")
 
     if "date" in df.columns:
         df["date"] = pd.to_datetime(df["date"], errors="coerce", dayfirst=True)

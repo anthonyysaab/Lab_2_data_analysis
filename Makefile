@@ -1,19 +1,14 @@
 PYTHON ?= ./.venv/Scripts/python.exe
 
-.PHONY: all report.py report presentation get_data/download clean validate audit pipeline
+.PHONY: all report presentation get_data/download clean validate audit inspect pipeline export_csv
 
-all: report presentation
+all: report
 
-report.py:
-	jupyter nbconvert --to python --no-prompt --stdout report.ipynb | grep -v "^#|" > report.py
-
-report: report.py
+report:
 	quarto render report.qmd
-	echo "\007"
 
 presentation:
 	quarto render presentation.qmd
-	echo "\007"
 
 get_data/download:
 	$(PYTHON) src/get_data/download/fetch_non_municipal_data.py
@@ -31,4 +26,12 @@ validate:
 audit:
 	$(PYTHON) src/get_data/audit/audit_raw_to_clean_cases.py
 
+inspect:
+	$(PYTHON) src/get_data/inspect/inspect_raw_datasets.py
+	$(PYTHON) src/get_data/inspect/verify_parquet_metadata.py
+	$(PYTHON) src/get_data/validation/inspect_validation_problems.py
+
 pipeline: get_data/download clean validate audit
+
+export_csv:
+	$(PYTHON) src/export_clean_csv.py

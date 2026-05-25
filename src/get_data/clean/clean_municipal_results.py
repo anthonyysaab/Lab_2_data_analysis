@@ -121,11 +121,30 @@ def extract_year(value) -> int | None:
     return int(match.group(1))
 
 
+def normalize_tour_value(value) -> str | None:
+    if pd.isna(value):
+        return None
+
+    numeric = pd.to_numeric(value, errors="coerce")
+    if pd.notna(numeric) and float(numeric).is_integer():
+        return str(int(numeric))
+
+    text = str(value).strip()
+    match = re.search(r"\d+", text)
+    if match:
+        return str(int(match.group(0)))
+
+    return text or None
+
+
 def normalize_output_types(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
 
     if "annee" in df.columns:
         df["annee"] = df["annee"].apply(extract_year).astype("Int64")
+
+    if "tour" in df.columns:
+        df["tour"] = df["tour"].apply(normalize_tour_value).astype("string")
 
     if "date" in df.columns:
         df["date"] = pd.to_datetime(df["date"], errors="coerce", dayfirst=True)

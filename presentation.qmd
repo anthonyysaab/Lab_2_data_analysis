@@ -1,0 +1,96 @@
+---
+title: "Paris Election Results"
+subtitle: "SVD Methods and Polling-Station Vote Profiles"
+author:
+  - "Oscar Plaisant"
+  - "Anthony Saab"
+  - "Yousra Tersi"
+format:
+  revealjs:
+    theme: simple
+execute:
+  warning: false
+  message: false
+---
+
+## Research Question
+
+How can matrix methods summarize voting structure across Paris polling stations?
+
+- rows: polling stations;
+- columns: candidate/list vote shares;
+- methods: PCA/SVD, CCA, clustering;
+- regression: blocked pending the requested 2024 legislative response data.
+
+## Data Pipeline
+
+- OpenData Paris election parquet files are cached under `data/raw`.
+- Municipal candidate data is extracted from data.gouv.fr.
+- Clean outputs are written to `data/clean`.
+- Validation and raw-to-clean audit outputs document data quality.
+
+## Clean Data
+
+- Long table: one row per polling station x candidate/list.
+- Wide table: one row per polling station x election.
+- Wide candidate/list columns contain vote shares among expressed votes.
+
+## Validation
+
+- 220,404 clean candidate/list cases.
+- 19,748 polling-station election rows in the wide table.
+- 0 missing raw cases.
+- 0 extra clean cases.
+- 0 vote-value mismatches.
+- 0 duplicate clean cases.
+
+## PCA/SVD
+
+For each election, the vote-share matrix is centered and scaled, then decomposed as:
+
+$$X = U \Sigma V^\top$$
+
+- scores: polling-station coordinates;
+- loadings: candidate/list contributions;
+- explained variance: strength of each component.
+
+## CCA
+
+CCA compares two elections on common polling stations.
+
+Examples in the report:
+
+- presidential second rounds, 2017 vs 2022;
+- European elections, 2019 vs 2024.
+
+## Clustering
+
+Polling stations are clustered using candidate/list vote-share profiles.
+
+Compared methods:
+
+- k-means++;
+- random-initialized k-means;
+- hierarchical ward;
+- hierarchical average with cosine distance.
+
+## Regression Status
+
+The homework requests first-round legislative 2024 as the response.
+
+Current cache contains:
+
+- `elections-legislatives-2025-1ertour`
+
+It does not contain:
+
+- `elections-legislatives-2024-1ertour`
+
+The report documents this as a data availability blocker rather than substituting the wrong target.
+
+## Takeaways
+
+- PCA/SVD gives readable low-dimensional polling-station structure.
+- CCA shows which election structures are stable across time.
+- Clustering gives a complementary grouping of polling stations.
+- The pipeline is reproducible and audited, with source anomalies documented.

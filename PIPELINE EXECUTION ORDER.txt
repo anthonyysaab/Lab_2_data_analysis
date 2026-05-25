@@ -1,0 +1,144 @@
+PARIS ELECTION VALIDATION PIPELINE - RUN MANUAL
+================================================
+
+Run every command from the project root:
+
+cd C:\Users\user\Documents\analyse_de_donnees_projet_2
+
+Python environment:
+
+.\.venv\Scripts\python.exe
+
+
+ONE-COMMAND PIPELINE
+====================
+
+.\run_pipeline.ps1
+
+
+FULL PIPELINE EXECUTION ORDER
+=============================
+
+1. Fetch/cache OpenData Paris raw datasets
+------------------------------------------
+
+.\.venv\Scripts\python.exe .\src\get_data\download\fetch_non_municipal_data.py
+
+Output:
+- data/raw/*.parquet
+
+Many attempted dataset IDs are expected to be unavailable or empty.
+
+
+2. Download/cache data.gouv.fr candidate results
+------------------------------------------------
+
+.\.venv\Scripts\python.exe .\src\get_data\download\download_datagouv_candidats_results.py
+
+Output:
+- data/raw_datagouv/datagouv_candidats_results.parquet
+
+
+3. Extract municipal data.gouv.fr files
+---------------------------------------
+
+.\.venv\Scripts\python.exe .\src\get_data\download\extract_municipales_datagouv.py
+
+Input:
+- data/raw_datagouv/datagouv_candidats_results.parquet
+
+Outputs:
+- data/raw/elections-municipales-2008-1ertour.parquet
+- data/raw/elections-municipales-2008-2emetour.parquet
+- data/raw/elections-municipales-2014-1ertour.parquet
+- data/raw/elections-municipales-2014-2emetour.parquet
+- data/raw/elections-municipales-2020-1ertour.parquet
+- data/raw/elections-municipales-2020-2emetour.parquet
+
+These municipal files are long-format candidate/list files.
+
+
+4. Clean non-municipal election files
+-------------------------------------
+
+.\.venv\Scripts\python.exe .\src\get_data\clean\clean_election_results.py
+
+Outputs:
+- data/clean/election_results_non_municipal_long.parquet
+- data/manifest/cleaning_report_non_municipal.csv
+
+
+5. Clean municipal election files
+---------------------------------
+
+.\.venv\Scripts\python.exe .\src\get_data\clean\clean_municipal_results.py
+
+Outputs:
+- data/clean/election_results_municipal_long.parquet
+- data/manifest/cleaning_report_municipal.csv
+
+
+6. Build final combined clean outputs
+-------------------------------------
+
+.\.venv\Scripts\python.exe .\src\get_data\clean\build_clean_results.py
+
+Outputs:
+- data/clean/election_results_long.parquet
+- data/clean/election_results_wide_vote_share.parquet
+- data/manifest/cleaning_report.csv
+
+
+7. Validate final clean outputs
+-------------------------------
+
+.\.venv\Scripts\python.exe .\src\get_data\validation\validate_clean_election_results.py
+
+Outputs:
+- data/validation/validation_summary.csv
+- data/validation/row_count_validation.csv
+- data/validation/per_booth_vote_checks.csv
+- data/validation/expressed_vote_mismatches.csv
+- data/validation/municipal_row_checks.csv
+- data/validation/suspicious_candidate_columns.csv
+- data/validation/clean_sample.csv
+
+
+8. Run strict raw-to-clean audit
+--------------------------------
+
+.\.venv\Scripts\python.exe .\src\get_data\audit\audit_raw_to_clean_cases.py
+
+Outputs:
+- data/audit/raw_to_clean_case_audit_summary.csv
+- data/audit/raw_to_clean_case_audit_problems.csv
+
+
+9. Export CSV files for report workflows
+----------------------------------------
+
+.\.venv\Scripts\python.exe .\src\export_clean_csv.py
+
+Outputs:
+- data/clean/csv/*.csv
+- data/clean/csv/by_election/*.csv
+
+
+OPTIONAL INSPECTION
+===================
+
+.\.venv\Scripts\python.exe .\src\get_data\inspect\inspect_raw_datasets.py
+.\.venv\Scripts\python.exe .\src\get_data\inspect\verify_parquet_metadata.py
+.\.venv\Scripts\python.exe .\src\get_data\validation\inspect_validation_problems.py
+
+
+KNOWN SOURCE ANOMALIES
+======================
+
+The validation step currently reports source-data CHECKs in:
+
+- elections-presidentielles-2017-1ertour, bureau 12-8
+- elections-presidentielles-2017-1ertour, bureau 13-21
+
+The raw-to-clean audit still passes: these are source consistency anomalies,
+not extraction failures.

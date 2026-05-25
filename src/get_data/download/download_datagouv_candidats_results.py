@@ -1,22 +1,8 @@
 """
-download_datagouv_candidats_results.py
-
-Download the official data.gouv.fr aggregated candidate-level election results
-parquet file and save it under the local path expected by the municipal
-extraction step.
-
-This removes the hidden dependency on a local-only intermediate file:
-
-    data/raw_datagouv/datagouv_candidats_results.parquet
+Download the official data.gouv.fr candidate-level election results parquet file.
 
 Output:
 - data/raw_datagouv/datagouv_candidats_results.parquet
-
-Run from project root:
-    python src/get_data/download/download_datagouv_candidats_results.py
-
-Force re-download:
-    python src/get_data/download/download_datagouv_candidats_results.py --force
 """
 
 from __future__ import annotations
@@ -65,17 +51,13 @@ TARGET_ELECTIONS = {
 
 
 def build_request(url: str) -> urllib.request.Request:
-    """Build a request accepted by data.gouv.fr and object storage."""
     return urllib.request.Request(
         url,
-        headers={
-            "User-Agent": "validation-pipeline-votes/1.0",
-        },
+        headers={"User-Agent": "validation-pipeline-votes/1.0"},
     )
 
 
 def read_json_url(url: str) -> dict:
-    """Read JSON from a remote URL with clear errors."""
     try:
         with urllib.request.urlopen(build_request(url), timeout=60) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -86,24 +68,13 @@ def read_json_url(url: str) -> dict:
 
 
 def find_candidats_parquet_url(dataset_metadata: dict) -> str:
-    """
-    Resolve the current download URL from the data.gouv.fr dataset metadata.
-
-    Primary match:
-    - stable resource id for candidats_results.parquet.
-
-    Fallback:
-    - any parquet resource whose title contains 'candidat'.
-    """
     resources = dataset_metadata.get("resources", [])
 
     for resource in resources:
         if resource.get("id") == CANDIDATS_PARQUET_RESOURCE_ID:
             url = resource.get("url")
             if not url:
-                raise RuntimeError(
-                    "The candidate parquet resource exists, but has no download URL."
-                )
+                raise RuntimeError("The candidate parquet resource has no download URL.")
             return url
 
     for resource in resources:
@@ -131,11 +102,6 @@ def find_candidats_parquet_url(dataset_metadata: dict) -> str:
 
 
 def download_file(url: str, output_path: Path) -> None:
-    """
-    Download to a temporary file first, then move into place.
-
-    This prevents leaving a half-written parquet file if the download fails.
-    """
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.NamedTemporaryFile(
@@ -159,10 +125,6 @@ def download_file(url: str, output_path: Path) -> None:
 
 
 def validate_parquet(path: Path) -> None:
-    """
-    Validate schema and confirm that the Paris municipal rows needed downstream
-    are present.
-    """
     if not path.exists():
         raise FileNotFoundError(path)
 
@@ -185,8 +147,7 @@ def validate_parquet(path: Path) -> None:
     if paris_municipal_rows.empty:
         raise RuntimeError(
             "Downloaded parquet is valid, but contains no Paris municipal rows "
-            "for the expected municipal elections: "
-            f"{sorted(TARGET_ELECTIONS)}"
+            f"for expected elections: {sorted(TARGET_ELECTIONS)}"
         )
 
     print(f"[ok] Valid parquet: {path.relative_to(PROJECT_ROOT)}")
